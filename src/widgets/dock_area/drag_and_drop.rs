@@ -149,6 +149,8 @@ pub(super) struct DragDropState {
     pub pointer: Pos2,
     /// Is some when the pointer is over rect, f64 holds the time when the lock was last active.
     pub locked: Option<f64>,
+
+    pub tab_dst: Option<TabDestination>,
 }
 
 impl DragDropState {

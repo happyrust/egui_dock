@@ -136,23 +136,32 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
                 })
                 .inner
             };
-            if ui.input(|i| i.pointer.primary_released()) {
-                let source = {
-                    match state.dnd.as_ref().unwrap().drag.src {
-                        TreeComponent::Tab(src_surf, src_node, src_tab) => {
-                            (src_surf, src_node, src_tab)
-                        }
-                        _ => todo!(
-                            "collections of tabs, like nodes and surfaces can't be docked (yet)"
-                        ),
-                    }
-                };
-                if let Some(destination) = tab_dst {
-                    self.dock_state.move_tab(source, destination);
-                }
-                state.reset_drag();
-            }
+            state.dnd.as_mut().unwrap().tab_dst = tab_dst;
+            // dbg!(tab_dst.is_some());
+
         }
+
+        if ui.input(|i| i.pointer.primary_released()) && state.dnd.is_some(){
+            let source = {
+                match state.dnd.as_ref().unwrap().drag.src {
+                    TreeComponent::Tab(src_surf, src_node, src_tab) => {
+                        (src_surf, src_node, src_tab)
+                    }
+                    _ => todo!(
+                        "collections of tabs, like nodes and surfaces can't be docked (yet)"
+                    ),
+                }
+            };
+            // if let Some(destination) = tab_dst {
+            //     self.dock_state.move_tab(source, destination);
+            // }
+            if let Some(destination) = state.dnd.as_mut().unwrap().tab_dst.take() {
+                self.dock_state.move_tab(source, destination);
+            }
+
+            state.reset_drag();
+        }
+
         state.store(ui.ctx(), self.id);
     }
 

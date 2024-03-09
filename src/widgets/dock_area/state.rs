@@ -47,6 +47,7 @@ impl State {
                 drag,
                 pointer: ctx.pointer_hover_pos().unwrap_or(Pos2::ZERO),
                 locked: None,
+                tab_dst: None,
             })
         }
     }

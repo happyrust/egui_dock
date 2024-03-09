@@ -52,7 +52,7 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
             show_add_popup: false,
             show_add_buttons: false,
             show_close_buttons: true,
-            tab_context_menus: true,
+            tab_context_menus: false,
             draggable_tabs: true,
             show_tab_name_on_hover: false,
             allowed_splits: AllowedSplits::default(),
