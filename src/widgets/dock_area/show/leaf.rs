@@ -519,17 +519,9 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
             .at_least(text_width + close_button_size);
         let tab_width = prefered_width.unwrap_or(0.0).at_least(minimum_width);
 
-        // let (rect, mut response) = ui.allocate_exact_size(
-        //     vec2(tab_width, ui.available_height()),
-        //     // Sense::focusable_noninteractive(),
-        //     Sense::click_and_drag(),
-        // );
         let (_, rect) = ui.allocate_space( vec2(tab_width, ui.available_height()));
         let mut response = ui.interact(rect, id, Sense::click_and_drag());
-        // if ui.ctx().is_being_dragged(id) {
-        //     dbg!(label_txt);
-        //     dbg!("dragged");
-        // }
+
         if !ui.ctx().is_being_dragged(id) && self.draggable_tabs {
             response = response.on_hover_cursor(CursorIcon::PointingHand);
         }
@@ -586,7 +578,6 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
         ui.painter()
             .add(TextShape::new(text_pos, galley, tab_style.text_color));
 
-        // dbg!( response.id);
         let close_response = show_close_button.then(|| {
             let mut close_button_rect = rect;
             close_button_rect.set_left(text_rect.right());
@@ -596,7 +587,6 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
             let response = ui
                 .interact(close_button_rect, id.with("close"), Sense::click())
                 .on_hover_cursor(CursorIcon::PointingHand);
-
 
             let color = if response.hovered() || response.has_focus() {
                 style.buttons.close_tab_active_color
