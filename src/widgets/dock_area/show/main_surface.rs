@@ -8,7 +8,7 @@ use crate::{
     DockArea, SurfaceIndex, TabViewer,
 };
 
-impl<'tree, Tab> DockArea<'tree, Tab> {
+impl<Tab> DockArea<'_, Tab> {
     pub(super) fn show_root_surface_inside(
         &mut self,
         ui: &mut Ui,
@@ -21,11 +21,16 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
             let rect = ui.available_rect_before_wrap();
             let response = ui.allocate_rect(rect, Sense::hover());
             if response.contains_pointer() {
-                self.hover_data = Some(HoverData {
-                    rect,
-                    dst: TreeComponent::Surface(surf_index),
-                    tab: None,
-                })
+                ui.memory_mut(|mem| {
+                    mem.data.insert_temp(
+                        self.id.with("hover_data"),
+                        Some(HoverData {
+                            rect,
+                            dst: TreeComponent::Surface(surf_index),
+                            tab: None,
+                        }),
+                    );
+                });
             }
             return;
         }

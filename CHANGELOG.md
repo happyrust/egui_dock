@@ -1,5 +1,112 @@
 # egui_dock changelog
 
+## 0.15.0 - 2024-12-28
+
+### Changed
+
+- From ([#237](https://github.com/Adanos020/egui_dock/pull/237)):
+    - Each leaf can now be collapsed / closed individually. They are introduced as additional tab bar controls.
+    - Undocked windows are now more compact. The original undocked window controls are now accessible as "secondary
+      buttons" from the tab bar.
+        - By default, the secondary buttons are activated from primary buttons either by holding the <kbd>Shift</kbd>
+          key while clicking on them, or from a context menu by right-clicking them.
+    - A number of tooltip hints are on by default as guides to the new behavior, but they can be disabled.
+    - There has been an overhaul to the internal codebase to support the new features.
+
+### Added
+
+- From ([#237](https://github.com/Adanos020/egui_dock/pull/237)):
+    - `DockArea::show_leaf_close_all_buttons` – shows a close all button which closes all open tabs in a leaf.
+    - `DockArea::show_leaf_collapse_buttons` – shows a collapsing button which collapses a leaf (no longer collapsing a
+      window).
+    - `DockArea::show_secondary_button_hint` – sets whether tooltip hints are shown for secondary buttons on tab bars.
+    - `DockArea::show_leaf_collapse_buttons` – shows a collapsing button which collapses a leaf (no longer collapsing a
+      window).
+    - `DockArea::secondary_button_on_modifier` – sets whether the secondary buttons on tab bars are activated by the
+      modifier key.
+    - `DockArea::secondary_button_context_menu` – sets whether the secondary buttons on tab bars are activated from a
+      context value by right-clicking primary buttons.
+    - Added the following translations:
+        - `LeafTranslations::close_all_button`
+        - `LeafTranslations::close_all_button_menu_hint`
+        - `LeafTranslations::close_all_button_modifier_hint`
+        - `LeafTranslations::close_all_button_modifier_menu_hint`
+        - `LeafTranslations::close_all_button_disabled_tooltip`
+        - `LeafTranslations::minimize_button`
+        - `LeafTranslations::minimize_button_menu_hint`
+        - `LeafTranslations::minimize_button_modifier_hint`
+        - `LeafTranslations::minimize_button_modifier_menu_hint`
+    - `Node::is_collapsed` – returns whether the `Node` is collapsed.
+    - `Node::collapsed_leaf_count` – returns the number of collapsed layers of leaf subnodes.
+    - `Node::set_collapsed` – set the collapsing state of the `Node`.
+    - `Node::set_collapsed_leaf_count` – sets the number of collapsed layers of leaf subnodes.
+    - `WindowState::minimized` field – records whether a window is minimized.
+    - `WindowState::expanded_height` field – records the height of the window before it was fully collapsed.
+    - Added style configuration for the two buttons:
+        - `ButtonsStyle::{close_all_tabs, collapse_tabs, minimize_window}_color`
+        - `ButtonsStyle::{close_all_tabs, collapse_tabs, minimize_window}_active_color`
+        - `ButtonsStyle::{close_all_tabs, collapse_tabs, minimize_window}_bg_fill`
+        - `ButtonsStyle::{close_all_tabs, collapse_tabs, minimize_window}_border_color`
+        - `ButtonsStyle::close_all_tabs_disabled_color`
+        - `Style::TAB_CLOSE_ALL_BUTTON_SIZE`
+        - `Style::TAB_CLOSE_ALL_SIZE`
+        - `Style::TAB_COLLAPSE_BUTTON_SIZE`
+        - `Style::TAB_COLLAPSE_ARROW_SIZE`
+        - `Style::TAB_EXPAND_BUTTON_SIZE`
+        - `Style::TAB_EXPAND_ARROW_SIZE`
+
+### Breaking changes
+
+- From ([#237](https://github.com/Adanos020/egui_dock/pull/237)):
+    - Renamed `Translations::WindowTranslations` to `Translations::LeafTranslations`.
+    - Renamed `WindowTranslations::close_button_tooltip` to `LeafTranslations::close_button_disabled_tooltip`.
+    - `Translations::LeafTranslations` now requires more fields to be constructed (see **Added** section).
+- Upgraded to egui 0.30.
+
+### Deprecated
+
+- From ([#237](https://github.com/Adanos020/egui_dock/pull/237)):
+    - `DockArea::show_window_close_buttons` – no longer has any effect; consider using
+      `DockArea::show_leaf_close_all_buttons`
+      instead.
+    - `DockArea::show_window_collapse_buttons` – no longer has any effect; consider using
+      `DockArea::show_leaf_collapse_buttons`
+      instead.
+
+## 0.14.0 - 2024-09-02
+
+### Breaking changes
+
+- Upgraded to egui 0.29.
+
+### Changed
+
+- `{DockState,Surface,Tree,Node}::{filter_map_tabs,map_tabs,filter_tabs,retain_tabs}` no longer require the predicate to
+  implement `Clone`. ([#241](https://github.com/Adanos020/egui_dock/pull/241))
+
+## 0.13.0 - 2024-07-03
+
+### Breaking changes
+
+- Upgraded to egui 0.28.
+- Changed MSRV to 1.76.
+
+## 0.12.0 - 2024-04-05
+
+### Breaking changes
+
+- Upgraded to egui 0.27.
+
+### Changed
+
+- All `Style` structs are now serializable with `serde`. ([#227](https://github.com/Adanos020/egui_dock/pull/227))
+
+### Fixed
+
+- Dragging tabs around should no longer cause the `DockArea` to resize a tiny bit on every frame.
+- Dragged tabs should now always follow the mouse exactly.
+- Button overlay now correctly renders split buttons when allowed splits are either `LeftRightOnly` or `TopBottomOnly`.
+
 ## 0.11.4 - 2024-03-11
 
 ### Fixed
@@ -29,17 +136,17 @@ From [#225](https://github.com/Adanos020/egui_dock/pull/225):
 ### Fixed
 
 - Bug where tabs couldn't be re-docked onto the main surface if it's
-  empty ([#222](https://github.com/Adanos020/egui_dock/pull/222))
+  empty. ([#222](https://github.com/Adanos020/egui_dock/pull/222))
 
 ## 0.11.0 - 2024-02-06
 
 ### Added
 
-- `filter_map_tabs`, `filter_tabs`, and `retain_tabs` ([#217](https://github.com/Adanos020/egui_dock/pull/217))
+- `filter_map_tabs`, `filter_tabs`, and `retain_tabs`. ([#217](https://github.com/Adanos020/egui_dock/pull/217))
 
 ### Breaking changes
 
-- Upgraded to egui 0.26
+- Upgraded to egui 0.26.
 
 ## 0.10.0 - 2024-01-09
 
@@ -272,14 +379,18 @@ provide a guide of how to use the library.
   to `TabStyle` ([89f3248](https://github.com/Adanos020/egui_dock/commit/89f32487a9e1fe8dee92f1fbdc296a2d460c0909))
 -
 
-Removed `StyleBuilder` ([9a9b275](https://github.com/Adanos020/egui_dock/commit/9a9b2750cd290bebcc4088761249e02102cb0ce7))
+Removed
+`StyleBuilder` ([9a9b275](https://github.com/Adanos020/egui_dock/commit/9a9b2750cd290bebcc4088761249e02102cb0ce7))
 
 - Removed `TabViewer::inner_margin_override` – no deprecation as it's in direct conflict
-  with `TabViewer::tab_style_override` ([99333b0](https://github.com/Adanos020/egui_dock/commit/99333b093d307181c288b3e134379cfe47647a7c))
+  with
+  `TabViewer::tab_style_override` ([99333b0](https://github.com/Adanos020/egui_dock/commit/99333b093d307181c288b3e134379cfe47647a7c))
 - Moved `Style::default_inner_margin`
-  to `TabsStyle::inner_margin` ([78ecf3a](https://github.com/Adanos020/egui_dock/commit/78ecf3a175ffb960724f328274682dfded800e0f))
+  to
+  `TabsStyle::inner_margin` ([78ecf3a](https://github.com/Adanos020/egui_dock/commit/78ecf3a175ffb960724f328274682dfded800e0f))
 - Moved `TabStyle::hline_color`
-  to `TabBarStyle::hline_color` ([99333b0](https://github.com/Adanos020/egui_dock/commit/99333b093d307181c288b3e134379cfe47647a7c))
+  to
+  `TabBarStyle::hline_color` ([99333b0](https://github.com/Adanos020/egui_dock/commit/99333b093d307181c288b3e134379cfe47647a7c))
 
 ## 0.5.2 - 2023-06-04
 
@@ -440,7 +551,8 @@ Removed `StyleBuilder` ([9a9b275](https://github.com/Adanos020/egui_dock/commit/
 - Renamed `TabViewer::inner_margin`
   to `TabViewer::inner_margin_override`. ([#67](https://github.com/Adanos020/egui_dock/pull/67))
 - `Style::with_separator_color` has been split
-  into `separator_color_idle`, `separator_color_hovered`, `separator_color_dragged` ([#68](https://github.com/Adanos020/egui_dock/pull/68))
+  into `separator_color_idle`, `separator_color_hovered`,
+  `separator_color_dragged` ([#68](https://github.com/Adanos020/egui_dock/pull/68))
 - Updated `egui` to 0.20.0 [#77](https://github.com/Adanos020/egui_dock/pull/77)
 
 ### Deprecated (will be deleted in the next release)
