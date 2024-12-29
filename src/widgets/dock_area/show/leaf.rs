@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use egui::{epaint::TextShape, lerp, pos2, vec2, Align, Align2, Button, CursorIcon, Frame, Id, Key, LayerId, Layout, NumExt, Order, Rect, Response, Rounding, ScrollArea, Sense, Stroke, TextStyle, Ui, Vec2, WidgetText, Color32};
+use egui::{epaint::TextShape, lerp, pos2, vec2, Align, Align2, Button, CursorIcon, Frame, Id, Key, LayerId, Layout, NumExt, Order, Rect, Response, Rounding, ScrollArea, Sense, Stroke, TextStyle, Ui, Vec2, WidgetText, Color32, UiStackInfo, UiBuilder};
 
 use crate::{
     dock_area::{
@@ -31,6 +31,7 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
             rect,
             Layout::top_down_justified(Align::Min),
             (node_index, "node"),
+            None,
         );
         let spacing = ui.spacing().item_spacing;
         ui.spacing_mut().item_spacing = Vec2::ZERO;
@@ -110,6 +111,7 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
                 tabbar_inner_rect,
                 Layout::left_to_right(Align::Center),
                 "tabs",
+                None
             );
 
             let mut clip_rect = tabbar_outer_rect;
@@ -432,6 +434,7 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
             rect,
             Layout::left_to_right(Align::Center),
             (node_index, "tab_add"),
+            None
         );
 
         let (rect, mut response) = ui.allocate_exact_size(ui.available_size(), Sense::click());
@@ -763,12 +766,11 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
             // from node to node.
             let id = self.id.with(tab_viewer.id(tab));
             ui.ctx().check_for_id_clash(id, body_rect, "a tab with id");
+            let builder = UiBuilder::new().max_rect(body_rect);
             let ui = &mut Ui::new(
                 ui.ctx().clone(),
-                ui.layer_id(),
                 id,
-                body_rect,
-                ui.clip_rect(),
+                builder
             );
             ui.set_clip_rect(Rect::from_min_max(ui.cursor().min, ui.clip_rect().max));
 
