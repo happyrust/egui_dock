@@ -844,4 +844,35 @@ where
         }
         None
     }
+
+    /// Check if the given tab is active in its node.
+    ///
+    /// Returns `true` if the tab is found and is the active tab in its node, `false` otherwise.
+    pub fn is_tab_active(&self, needle_tab: &Tab) -> bool {
+        if let Some((node_index, tab_index)) = self.find_tab(needle_tab) {
+            if let Node::Leaf { active, .. } = &self[node_index] {
+                return active.0 == tab_index.0;
+            }
+        }
+        false
+    }
+
+    /// Returns the [`Rect`] of the given tab if it exists in the tree.
+    ///
+    /// This method finds the tab and returns its viewport rect if the tab is found.
+    /// If the tab is not found, it returns `None`.
+    pub fn tab_rect(&self, needle_tab: &Tab) -> Option<Rect> {
+        //if not active, return none
+        if !self.is_tab_active(needle_tab) {
+            return None;
+        }
+        if let Some((node_index, _)) = self.find_tab(needle_tab) {
+            if let Node::Leaf { viewport, .. } = &self[node_index] {
+                return Some(*viewport);
+            }
+        }
+        None
+    }
+
+    
 }
