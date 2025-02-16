@@ -2,10 +2,10 @@
 
 use std::collections::HashSet;
 
-use eframe::{egui, NativeOptions};
+use eframe::NativeOptions;
 use egui::{
     color_picker::{color_edit_button_srgba, Alpha},
-    vec2, CentralPanel, ComboBox, Frame, Rounding, Slider, TopBottomPanel, Ui, ViewportBuilder,
+    vec2, CentralPanel, ComboBox, CornerRadius, Frame, Slider, TopBottomPanel, Ui, ViewportBuilder,
     WidgetText,
 };
 
@@ -59,7 +59,7 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "My egui App",
         options,
-        Box::new(|_cc| Box::<MyApp>::default()),
+        Box::new(|_cc| Ok(Box::<MyApp>::default())),
     )
 }
 
@@ -74,8 +74,11 @@ struct MyContext {
     draggable_tabs: bool,
     show_tab_name_on_hover: bool,
     allowed_splits: AllowedSplits,
-    show_window_close: bool,
-    show_window_collapse: bool,
+    show_leaf_close_all: bool,
+    show_leaf_collapse: bool,
+    show_secondary_button_hint: bool,
+    secondary_button_on_modifier: bool,
+    secondary_button_context_menu: bool,
 }
 
 struct MyApp {
@@ -156,10 +159,25 @@ impl MyContext {
             ui.checkbox(&mut self.show_add_buttons, "Show add buttons");
             ui.checkbox(&mut self.draggable_tabs, "Draggable tabs");
             ui.checkbox(&mut self.show_tab_name_on_hover, "Show tab name on hover");
-            ui.checkbox(&mut self.show_window_close, "Show close button on windows");
             ui.checkbox(
-                &mut self.show_window_collapse,
-                "Show collaspse button on windows",
+                &mut self.show_leaf_close_all,
+                "Show close all button on tab bars",
+            );
+            ui.checkbox(
+                &mut self.show_leaf_collapse,
+                "Show collaspse button on tab bars",
+            );
+            ui.checkbox(
+                &mut self.secondary_button_on_modifier,
+                "Enable secondary buttons when modifiers (Shift by default) are pressed",
+            );
+            ui.checkbox(
+                &mut self.secondary_button_context_menu,
+                "Enable secondary buttons in right-click context menus",
+            );
+            ui.checkbox(
+                &mut self.show_secondary_button_hint,
+                "Show tooltip hints for secondary buttons",
             );
             ComboBox::new("cbox:allowed_splits", "Split direction(s)")
                 .selected_text(format!("{:?}", self.allowed_splits))
@@ -196,6 +214,10 @@ impl MyContext {
                     &mut style.main_surface_border_stroke.color,
                     Alpha::OnlyBlend,
                 );
+                ui.end_row();
+
+                ui.label("Corner radius:");
+                corner_radius_ui(ui, &mut style.main_surface_border_rounding);
                 ui.end_row();
             });
         });
@@ -265,25 +287,25 @@ impl MyContext {
             fn tab_style_editor_ui(ui: &mut Ui, tab_style: &mut TabInteractionStyle) {
                 ui.separator();
 
-                ui.label("Rounding");
+                ui.label("Corner radius");
                 labeled_widget!(
                     ui,
-                    Slider::new(&mut tab_style.rounding.nw, 0.0..=15.0),
+                    Slider::new(&mut tab_style.corner_radius.nw, 0..=15),
                     "North-West"
                 );
                 labeled_widget!(
                     ui,
-                    Slider::new(&mut tab_style.rounding.ne, 0.0..=15.0),
+                    Slider::new(&mut tab_style.corner_radius.ne, 0..=15),
                     "North-East"
                 );
                 labeled_widget!(
                     ui,
-                    Slider::new(&mut tab_style.rounding.sw, 0.0..=15.0),
+                    Slider::new(&mut tab_style.corner_radius.sw, 0..=15),
                     "South-West"
                 );
                 labeled_widget!(
                     ui,
-                    Slider::new(&mut tab_style.rounding.se, 0.0..=15.0),
+                    Slider::new(&mut tab_style.corner_radius.se, 0..=15),
                     "South-East"
                 );
 
@@ -355,8 +377,8 @@ impl MyContext {
         ui.collapsing("Tab body", |ui| {
             ui.separator();
 
-            ui.label("Rounding");
-            rounding_ui(ui, &mut style.tab.tab_body.rounding);
+            ui.label("Corner radius");
+            corner_radius_ui(ui, &mut style.tab.tab_body.corner_radius);
 
             ui.label("Stroke width:");
             ui.add(Slider::new(
@@ -494,8 +516,8 @@ impl MyContext {
                     ui.add(Slider::new(&mut style.overlay.hovered_leaf_highlight.expansion, -50.0..=50.0));
                     ui.end_row();
                 });
-                ui.label("Rounding:");
-                rounding_ui(ui, &mut style.overlay.hovered_leaf_highlight.rounding);
+                ui.label("Corner radius:");
+                corner_radius_ui(ui, &mut style.overlay.hovered_leaf_highlight.corner_radius);
             })
         });
     }
@@ -505,7 +527,7 @@ impl Default for MyApp {
     fn default() -> Self {
         let mut dock_state =
             DockState::new(vec!["Simple Demo".to_owned(), "Style Editor".to_owned()]);
-        dock_state.translations.tab_context_menu.eject_button = "Undock".to_owned();
+        "Undock".clone_into(&mut dock_state.translations.tab_context_menu.eject_button);
         let [a, b] = dock_state.main_surface_mut().split_left(
             NodeIndex::root(),
             0.3,
@@ -536,8 +558,11 @@ impl Default for MyApp {
             style: None,
             open_tabs,
 
-            show_window_close: true,
-            show_window_collapse: true,
+            show_leaf_close_all: true,
+            show_leaf_collapse: true,
+            show_secondary_button_hint: true,
+            secondary_button_on_modifier: true,
+            secondary_button_context_menu: true,
             show_close_buttons: true,
             show_add_buttons: false,
             draggable_tabs: true,
@@ -595,16 +620,19 @@ impl eframe::App for MyApp {
                     .draggable_tabs(self.context.draggable_tabs)
                     .show_tab_name_on_hover(self.context.show_tab_name_on_hover)
                     .allowed_splits(self.context.allowed_splits)
-                    .show_window_close_buttons(self.context.show_window_close)
-                    .show_window_collapse_buttons(self.context.show_window_collapse)
+                    .show_leaf_close_all_buttons(self.context.show_leaf_close_all)
+                    .show_leaf_collapse_buttons(self.context.show_leaf_collapse)
+                    .show_secondary_button_hint(self.context.show_secondary_button_hint)
+                    .secondary_button_on_modifier(self.context.secondary_button_on_modifier)
+                    .secondary_button_context_menu(self.context.secondary_button_context_menu)
                     .show_inside(ui, &mut self.context);
             });
     }
 }
 
-fn rounding_ui(ui: &mut Ui, rounding: &mut Rounding) {
-    labeled_widget!(ui, Slider::new(&mut rounding.nw, 0.0..=15.0), "North-West");
-    labeled_widget!(ui, Slider::new(&mut rounding.ne, 0.0..=15.0), "North-East");
-    labeled_widget!(ui, Slider::new(&mut rounding.sw, 0.0..=15.0), "South-West");
-    labeled_widget!(ui, Slider::new(&mut rounding.se, 0.0..=15.0), "South-East");
+fn corner_radius_ui(ui: &mut Ui, corner_radius: &mut CornerRadius) {
+    labeled_widget!(ui, Slider::new(&mut corner_radius.nw, 0..=15), "North-West");
+    labeled_widget!(ui, Slider::new(&mut corner_radius.ne, 0..=15), "North-East");
+    labeled_widget!(ui, Slider::new(&mut corner_radius.sw, 0..=15), "South-West");
+    labeled_widget!(ui, Slider::new(&mut corner_radius.se, 0..=15), "South-East");
 }

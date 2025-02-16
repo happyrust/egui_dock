@@ -1,6 +1,6 @@
 use egui::{
-    CentralPanel, Color32, Context, CursorIcon, EventFilter, Frame, Key, LayerId, Order, Pos2,
-    Rect, Rounding, Sense, Ui, Vec2,
+    CentralPanel, Color32, Context, CornerRadius, CursorIcon, EventFilter, Frame, Key, Pos2, Rect,
+    Sense, StrokeKind, Ui, Vec2,
 };
 
 use duplicate::duplicate;
@@ -18,7 +18,7 @@ mod leaf;
 mod main_surface;
 mod window_surface;
 
-impl<'tree, Tab> DockArea<'tree, Tab> {
+impl<Tab> DockArea<'_, Tab> {
     /// Show the `DockArea` at the top level.
     ///
     /// This is the same as doing:
@@ -66,10 +66,44 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
         self.style
             .get_or_insert(Style::from_egui(ui.style().as_ref()));
         self.window_bounds.get_or_insert(ui.ctx().screen_rect());
+
         let mut state = State::load(ui.ctx(), self.id);
+
         // Delay hover position one frame. On touch screens hover_pos() is None when any_released()
         if !ui.input(|i| i.pointer.any_released()) {
             state.last_hover_pos = ui.input(|i| i.pointer.hover_pos());
+        }
+
+        let (drag_data, hover_data) = ui.memory_mut(|mem| {
+            (
+                mem.data.remove_temp(self.id.with("drag_data")).flatten(),
+                mem.data.remove_temp(self.id.with("hover_data")).flatten(),
+            )
+        });
+
+        if let (Some(source), Some(hover)) = (drag_data, hover_data) {
+            let style = self.style.as_ref().unwrap();
+            state.set_drag_and_drop(source, hover, ui.ctx(), style);
+            let tab_dst = self.show_drag_drop_overlay(ui, &mut state, tab_viewer);
+            if ui.input(|i| i.pointer.primary_released()) {
+                if let Some(destination) = tab_dst {
+                    let source = {
+                        match state.dnd.as_ref().unwrap().drag.src {
+                            TreeComponent::Tab(src_surf, src_node, src_tab) => {
+                                (src_surf, src_node, src_tab)
+                            }
+                            _ => todo!(
+                                "collections of tabs, like nodes and surfaces can't be docked (yet)"
+                            ),
+                        }
+                    };
+                    self.dock_state.move_tab(source, destination);
+                }
+            }
+        }
+
+        if ui.input(|i| i.pointer.primary_released()) {
+            state.reset_drag();
         }
 
         let style = self.style.as_ref().unwrap();
@@ -103,6 +137,12 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
                         self.dock_state.remove_surface(surface);
                     }
                 }
+                TabRemoval::Leaf(surface, node) => {
+                    self.dock_state[surface].remove_leaf(node);
+                    if self.dock_state[surface].is_empty() && !surface.is_main() {
+                        self.dock_state.remove_surface(surface);
+                    }
+                }
                 TabRemoval::Window(index) => {
                     self.dock_state.remove_surface(index);
                 }
@@ -124,42 +164,6 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
 
         if let Some(focused) = self.new_focused {
             self.dock_state.set_focused_node_and_surface(focused);
-        }
-
-        if let (Some(source), Some(hover)) = (self.drag_data.take(), self.hover_data.take()) {
-            let style = self.style.as_ref().unwrap();
-            state.set_drag_and_drop(source, hover, ui.ctx(), style);
-            let tab_dst = {
-                let layer_id = LayerId::new(Order::Foreground, "foreground".into());
-                ui.with_layer_id(layer_id, |ui| {
-                    self.show_drag_drop_overlay(ui, &mut state, tab_viewer)
-                })
-                .inner
-            };
-            state.dnd.as_mut().unwrap().tab_dst = tab_dst;
-            // dbg!(tab_dst.is_some());
-
-        }
-
-        if ui.input(|i| i.pointer.primary_released()) && state.dnd.is_some(){
-            let source = {
-                match state.dnd.as_ref().unwrap().drag.src {
-                    TreeComponent::Tab(src_surf, src_node, src_tab) => {
-                        (src_surf, src_node, src_tab)
-                    }
-                    _ => todo!(
-                        "collections of tabs, like nodes and surfaces can't be docked (yet)"
-                    ),
-                }
-            };
-            // if let Some(destination) = tab_dst {
-            //     self.dock_state.move_tab(source, destination);
-            // }
-            if let Some(destination) = state.dnd.as_mut().unwrap().tab_dst.take() {
-                self.dock_state.move_tab(source, destination);
-            }
-
-            state.reset_drag();
         }
 
         state.store(ui.ctx(), self.id);
@@ -233,24 +237,21 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
         }
 
         let window_bounds = self.window_bounds.unwrap();
-        if drag_state.is_on_title_bar()
-            || style.overlay.overlay_type == OverlayType::HighlightedAreas
-        {
-            drag_state.resolve_traditional(
+        match (style.overlay.overlay_type, drag_state.is_on_title_bar()) {
+            (OverlayType::HighlightedAreas, _) | (_, true) => drag_state.resolve_traditional(
                 ui,
                 style,
                 allowed_splits,
                 allowed_in_window,
                 window_bounds,
-            )
-        } else {
-            drag_state.resolve_icon_based(
+            ),
+            (OverlayType::Widgets, false) => drag_state.resolve_icon_based(
                 ui,
                 style,
                 allowed_splits,
                 allowed_in_window,
                 window_bounds,
-            )
+            ),
         }
     }
 
@@ -316,6 +317,7 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
             rect,
             style.main_surface_border_rounding,
             style.main_surface_border_stroke,
+            StrokeKind::Inside,
         );
         if surface == SurfaceIndex::main() {
             rect = rect.expand(-style.main_surface_border_stroke.width / 2.0);
@@ -340,13 +342,74 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
         let style = self.style.as_ref().unwrap();
         let pixels_per_point = ui.ctx().pixels_per_point();
 
+        let left_collapsed_count =
+            self.dock_state[surface_index][node_index.left()].collapsed_leaf_count();
+        let right_collapsed_count =
+            self.dock_state[surface_index][node_index.right()].collapsed_leaf_count();
+        let left_collapsed = self.dock_state[surface_index][node_index.left()].is_collapsed();
+        let right_collapsed = self.dock_state[surface_index][node_index.right()].is_collapsed();
+
+        if left_collapsed || right_collapsed {
+            if let Node::Vertical { rect, .. } = &mut self.dock_state[surface_index][node_index] {
+                debug_assert!(!rect.any_nan() && rect.is_finite());
+                let rect = expand_to_pixel(*rect, pixels_per_point);
+
+                if left_collapsed {
+                    // EITHER only left collapsed OR left and right both collapsed
+                    let border_y =
+                        rect.min.y + (left_collapsed_count as f32) * style.tab_bar.height;
+                    let left_separator_border = map_to_pixel(
+                        border_y - style.separator.width * 0.5,
+                        pixels_per_point,
+                        f32::round,
+                    );
+                    let right_separator_border = map_to_pixel(
+                        border_y + style.separator.width * 0.5,
+                        pixels_per_point,
+                        f32::round,
+                    );
+                    let left = rect
+                        .intersect(Rect::everything_above(left_separator_border))
+                        .intersect(max_rect);
+                    let right = rect
+                        .intersect(Rect::everything_below(right_separator_border))
+                        .intersect(max_rect);
+                    self.dock_state[surface_index][node_index.left()].set_rect(left);
+                    self.dock_state[surface_index][node_index.right()].set_rect(right);
+                } else {
+                    // Only right collapsed
+                    let border_y =
+                        rect.max.y - (right_collapsed_count as f32) * style.tab_bar.height;
+                    let left_separator_border = map_to_pixel(
+                        border_y - style.separator.width * 0.5,
+                        pixels_per_point,
+                        f32::round,
+                    );
+                    let right_separator_border = map_to_pixel(
+                        border_y + style.separator.width * 0.5,
+                        pixels_per_point,
+                        f32::round,
+                    );
+                    let left = rect
+                        .intersect(Rect::everything_above(left_separator_border))
+                        .intersect(max_rect);
+                    let right = rect
+                        .intersect(Rect::everything_below(right_separator_border))
+                        .intersect(max_rect);
+                    self.dock_state[surface_index][node_index.left()].set_rect(left);
+                    self.dock_state[surface_index][node_index.right()].set_rect(right);
+                }
+                return;
+            }
+        }
+
         duplicate! {
             [
                 orientation   dim_point  dim_size  left_of    right_of;
                 [Horizontal]  [x]        [width]   [left_of]  [right_of];
                 [Vertical]    [y]        [height]  [above]    [below];
             ]
-            if let Node::orientation { fraction, rect } = &mut self.dock_state[surface_index][node_index] {
+            if let Node::orientation { fraction, rect, .. } = &mut self.dock_state[surface_index][node_index] {
                 debug_assert!(!rect.any_nan() && rect.is_finite());
                 let rect = expand_to_pixel(*rect, pixels_per_point);
 
@@ -381,6 +444,14 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
     ) {
         assert!(self.dock_state[surface_index][node_index].is_parent());
 
+        // If either of the children is collapsed, we don't want the user to interact with the separator
+        if (self.dock_state[surface_index][node_index.left()].is_collapsed()
+            || self.dock_state[surface_index][node_index.right()].is_collapsed())
+            && self.dock_state[surface_index][node_index].is_vertical()
+        {
+            return;
+        }
+
         let style = fade_style.unwrap_or_else(|| self.style.as_ref().unwrap());
         let pixels_per_point = ui.ctx().pixels_per_point();
 
@@ -390,7 +461,7 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
                 [Horizontal]  [x]        [width];
                 [Vertical]    [y]        [height];
             ]
-            if let Node::orientation { fraction, ref rect } = &mut self.dock_state[surface_index][node_index] {
+            if let Node::orientation { fraction, ref rect, .. } = &mut self.dock_state[surface_index][node_index] {
                 let mut separator = *rect;
 
                 let midpoint = rect.min.dim_point + rect.dim_size() * *fraction;
@@ -453,7 +524,7 @@ impl<'tree, Tab> DockArea<'tree, Tab> {
                     style.separator.color_idle
                 };
 
-                ui.painter().rect_filled(separator, Rounding::ZERO, color);
+                ui.painter().rect_filled(separator, CornerRadius::ZERO, color);
 
                 // Update 'fraction' interaction after drawing separator,
                 // otherwise it may overlap on other separator / bodies when
