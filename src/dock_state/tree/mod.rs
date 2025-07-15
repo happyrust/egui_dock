@@ -940,10 +940,13 @@ impl<Tab> Tree<Tab> {
     /// Check if the given tab is active in its node.
     ///
     /// Returns `true` if the tab is found and is the active tab in its node, `false` otherwise.
-    pub fn is_tab_active(&self, needle_tab: &Tab) -> bool {
+    pub fn is_tab_active(&self, needle_tab: &Tab) -> bool
+    where
+        Tab: PartialEq,
+    {
         if let Some((node_index, tab_index)) = self.find_tab(needle_tab) {
-            if let Node::Leaf { active, .. } = &self[node_index] {
-                return active.0 == tab_index.0;
+            if let Node::Leaf(leaf) = &self[node_index] {
+                return leaf.active.0 == tab_index.0;
             }
         }
         false
@@ -953,14 +956,17 @@ impl<Tab> Tree<Tab> {
     ///
     /// This method finds the tab and returns its viewport rect if the tab is found.
     /// If the tab is not found, it returns `None`.
-    pub fn tab_rect(&self, needle_tab: &Tab) -> Option<Rect> {
+    pub fn tab_rect(&self, needle_tab: &Tab) -> Option<Rect>
+    where
+        Tab: PartialEq,
+    {
         //if not active, return none
         if !self.is_tab_active(needle_tab) {
             return None;
         }
         if let Some((node_index, _)) = self.find_tab(needle_tab) {
-            if let Node::Leaf { viewport, .. } = &self[node_index] {
-                return Some(*viewport);
+            if let Node::Leaf(leaf) = &self[node_index] {
+                return Some(leaf.viewport);
             }
         }
         None
