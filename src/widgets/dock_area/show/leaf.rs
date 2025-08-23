@@ -669,6 +669,10 @@ impl<Tab> DockArea<'_, Tab> {
             }
 
             if response.clicked() {
+                // 注释掉原来的移除操作，改为最小化功能
+                // 这里不再执行移除操作，而是让外部系统处理最小化
+                // 可以通过检查按钮点击状态来实现最小化功能
+                /*
                 if on_secondary_button {
                     if !close_window_disabled {
                         self.to_remove.push(TabRemoval::Window(surface_index));
@@ -677,14 +681,12 @@ impl<Tab> DockArea<'_, Tab> {
                     self.to_remove
                         .push(TabRemoval::Node(surface_index, node_index));
                 }
+                */
             }
 
+            // 绘制水平线（减号）而不是 X，表示最小化功能
             ui.painter().line_segment(
-                [close_all_rect.left_top(), close_all_rect.right_bottom()],
-                Stroke::new(1.0, stroke_color),
-            );
-            ui.painter().line_segment(
-                [close_all_rect.right_top(), close_all_rect.left_bottom()],
+                [close_all_rect.left_center(), close_all_rect.right_center()],
                 Stroke::new(1.0, stroke_color),
             );
         }
