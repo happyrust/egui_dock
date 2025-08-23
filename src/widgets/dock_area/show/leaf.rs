@@ -1,7 +1,7 @@
 use egui::{
     emath::TSTransform, epaint::TextShape, lerp, pos2, vec2, Align, Align2, Button, Color32,
     CornerRadius, CursorIcon, Frame, Id, Key, LayerId, Layout, NumExt, Order, Popup,
-    PopupCloseBehavior, Rect, Response, ScrollArea, Sense, Shape, Stroke, StrokeKind, TextStyle,
+    PopupCloseBehavior, Pos2, Rect, Response, ScrollArea, Sense, Shape, Stroke, StrokeKind, TextStyle,
     Ui, UiBuilder, Vec2, WidgetText,
 };
 use std::ops::RangeInclusive;
@@ -669,10 +669,6 @@ impl<Tab> DockArea<'_, Tab> {
             }
 
             if response.clicked() {
-                // 注释掉原来的移除操作，改为最小化功能
-                // 这里不再执行移除操作，而是让外部系统处理最小化
-                // 可以通过检查按钮点击状态来实现最小化功能
-                /*
                 if on_secondary_button {
                     if !close_window_disabled {
                         self.to_remove.push(TabRemoval::Window(surface_index));
@@ -681,12 +677,14 @@ impl<Tab> DockArea<'_, Tab> {
                     self.to_remove
                         .push(TabRemoval::Node(surface_index, node_index));
                 }
-                */
             }
 
-            // 绘制水平线（减号）而不是 X，表示最小化功能
             ui.painter().line_segment(
-                [close_all_rect.left_center(), close_all_rect.right_center()],
+                [close_all_rect.left_top(), close_all_rect.right_bottom()],
+                Stroke::new(1.0, stroke_color),
+            );
+            ui.painter().line_segment(
+                [close_all_rect.right_top(), close_all_rect.left_bottom()],
                 Stroke::new(1.0, stroke_color),
             );
         }
@@ -1064,15 +1062,17 @@ impl<Tab> DockArea<'_, Tab> {
                 );
             }
 
-            let mut x_rect = close_button_rect;
-            rect_set_size_centered(&mut x_rect, Vec2::splat(Style::TAB_CLOSE_X_SIZE));
+            // 绘制最小化图标而不是X符号
+            let mut minimize_rect = close_button_rect;
+            rect_set_size_centered(&mut minimize_rect, Vec2::splat(Style::TAB_CLOSE_X_SIZE));
+
+            // 绘制水平线表示最小化
+            let line_y = minimize_rect.center().y;
+            let line_start = minimize_rect.left() + 2.0;
+            let line_end = minimize_rect.right() - 2.0;
             ui.painter().line_segment(
-                [x_rect.left_top(), x_rect.right_bottom()],
-                Stroke::new(1.0, color),
-            );
-            ui.painter().line_segment(
-                [x_rect.right_top(), x_rect.left_bottom()],
-                Stroke::new(1.0, color),
+                [Pos2::new(line_start, line_y), Pos2::new(line_end, line_y)],
+                Stroke::new(1.5, color),
             );
 
             close_response
