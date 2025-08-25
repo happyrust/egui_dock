@@ -1062,16 +1062,29 @@ impl<Tab> DockArea<'_, Tab> {
                 );
             }
 
-            // 绘制最小化图标而不是X符号
-            let mut minimize_rect = close_button_rect;
-            rect_set_size_centered(&mut minimize_rect, Vec2::splat(Style::TAB_CLOSE_X_SIZE));
+            // 绘制关闭图标（X 符号）
+            let mut close_rect = close_button_rect;
+            rect_set_size_centered(&mut close_rect, Vec2::splat(Style::TAB_CLOSE_X_SIZE));
 
-            // 绘制水平线表示最小化
-            let line_y = minimize_rect.center().y;
-            let line_start = minimize_rect.left() + 2.0;
-            let line_end = minimize_rect.right() - 2.0;
+            // 绘制 X 符号的两条对角线
+            let center = close_rect.center();
+            let half_size = Style::TAB_CLOSE_X_SIZE * 0.4;
+
+            // 左上到右下的对角线
             ui.painter().line_segment(
-                [Pos2::new(line_start, line_y), Pos2::new(line_end, line_y)],
+                [
+                    Pos2::new(center.x - half_size, center.y - half_size),
+                    Pos2::new(center.x + half_size, center.y + half_size),
+                ],
+                Stroke::new(1.5, color),
+            );
+
+            // 右上到左下的对角线
+            ui.painter().line_segment(
+                [
+                    Pos2::new(center.x + half_size, center.y - half_size),
+                    Pos2::new(center.x - half_size, center.y + half_size),
+                ],
                 Stroke::new(1.5, color),
             );
 
