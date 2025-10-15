@@ -971,8 +971,6 @@ impl<Tab> Tree<Tab> {
         }
         None
     }
-
-    
 }
 
 impl<Tab> Tree<Tab>
